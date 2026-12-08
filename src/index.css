@@ -1,0 +1,465 @@
+
+@import 'leaflet/dist/leaflet.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+
+/* =====================================================
+   BASE STYLING
+   ===================================================== */
+
+@layer base {
+  body {
+    background:
+      radial-gradient(ellipse at 15% 15%, rgba(255,255,255,0.7) 0%, transparent 45%),
+      radial-gradient(ellipse at 85% 10%, rgba(255,255,255,0.5) 0%, transparent 40%),
+      linear-gradient(175deg, #1670dd 0%, #3a9bf0 30%, #7ecbfd 50%, #52ad2e 53%, #388d1d 72%, #1b5308 100%);
+    background-attachment: fixed;
+    color: #0f172a;
+    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    min-height: 100vh;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    color: inherit;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    letter-spacing: -0.02em;
+  }
+}
+
+
+/* =====================================================
+   GLOBAL RESPONSIVE SETTINGS
+   ===================================================== */
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  width: 100%;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+}
+
+body {
+  width: 100%;
+  min-width: 320px;
+  overflow-x: hidden;
+}
+
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  max-width: 100%;
+}
+
+
+/* =====================================================
+   FRUTIGER AERO SCROLLBAR
+   ===================================================== */
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(14, 116, 204, 0.35);
+  border-radius: 99px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(14, 116, 204, 0.6);
+}
+
+
+/* =====================================================
+   LEAFLET MAP
+   ===================================================== */
+
+.leaflet-container {
+  font-family: 'Inter', sans-serif !important;
+  border-radius: 0.75rem;
+  width: 100%;
+  height: 100%;
+  min-height: 300px;
+  max-width: 100%;
+  z-index: 1;
+}
+
+.custom-well-pin {
+  background: transparent !important;
+  border: none !important;
+}
+
+
+/* =====================================================
+   FRUTIGER AERO GLASS COMPONENTS
+   ===================================================== */
+
+.content-panel {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 16px 40px rgba(0, 40, 90, 0.12), inset 0 1px 0 #ffffff;
+  border-radius: 1.25rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 8px 24px rgba(0, 40, 90, 0.07), inset 0 1px 0 #ffffff;
+  border-radius: 1rem;
+  transition: all 0.25s ease;
+  min-width: 0;
+}
+
+.glass-card:hover {
+  background: #ffffff;
+  box-shadow: 0 12px 32px rgba(0, 60, 140, 0.12), inset 0 1px 0 #ffffff;
+  transform: translateY(-2px);
+}
+
+.content-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 20px rgba(0, 40, 90, 0.05);
+  border-radius: 1rem;
+  min-width: 0;
+}
+
+
+.auth-card {
+  width: 100%;
+  max-width: 560px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* =====================================================
+   AERO PILL BADGE
+   ===================================================== */
+
+.aero-pill {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  border-radius: 99px;
+}
+
+
+/* =====================================================
+   PRIMARY GLOSSY AQUA BUTTON
+   ===================================================== */
+
+.btn-primary {
+  background: linear-gradient(180deg, #2497f5 0%, #0d6ecc 50%, #0a56a8 100%);
+  border: 1px solid #0952a0;
+  box-shadow: 0 3px 10px rgba(13, 110, 204, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+  font-weight: 700;
+  transition: all 0.2s ease;
+}
+
+.btn-primary:hover {
+  background: linear-gradient(180deg, #42a6f8 0%, #177de2 50%, #0e62be 100%);
+  box-shadow: 0 5px 16px rgba(13, 110, 204, 0.45);
+  transform: translateY(-1px);
+}
+
+
+/* =====================================================
+   GREEN ACTION BUTTON
+   ===================================================== */
+
+.btn-green {
+  background: linear-gradient(180deg, #4caf50 0%, #2e7d32 60%, #1b5e20 100%);
+  border: 1px solid #1b5e20;
+  box-shadow: 0 3px 10px rgba(46, 125, 50, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+  font-weight: 700;
+  transition: all 0.2s ease;
+}
+
+.btn-green:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+
+/* =====================================================
+   GENERAL CONTENT RESPONSIVENESS
+   ===================================================== */
+
+.content-panel > * {
+  min-width: 0;
+}
+
+.content-panel img {
+  max-width: 100%;
+}
+
+.content-panel h1,
+.content-panel h2,
+.content-panel h3,
+.content-panel p {
+  overflow-wrap: break-word;
+}
+
+.content-panel table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.content-panel th,
+.content-panel td {
+  overflow-wrap: anywhere;
+}
+
+.content-panel input,
+.content-panel select,
+.content-panel textarea {
+  max-width: 100%;
+  min-width: 0;
+}
+
+
+/* =====================================================
+   TABLET RESPONSIVE
+   768px - 1023px
+   ===================================================== */
+
+@media (min-width: 768px) and (max-width: 1023px) {
+
+  main {
+    padding: 16px 16px 5.5rem 16px !important;
+  }
+
+  main .content-panel {
+    padding: 22px !important;
+  }
+
+  .content-panel .grid {
+    min-width: 0;
+    gap: 14px;
+  }
+
+  .content-panel table {
+    font-size: 13px;
+  }
+
+  .leaflet-container {
+    min-height: 320px;
+  }
+
+}
+
+
+/* =====================================================
+   MOBILE RESPONSIVE
+   Below 768px
+   ===================================================== */
+
+@media (max-width: 767px) {
+
+  body {
+    overflow-x: hidden;
+  }
+
+  main {
+    width: 100%;
+    max-width: 100%;
+    padding: 10px 10px 5.25rem 10px !important;
+  }
+
+  /* Header */
+
+  header {
+    width: 100%;
+  }
+
+  header .max-w-\[1760px\] {
+    padding-left: 12px;
+    padding-right: 12px;
+    gap: 8px;
+  }
+
+  header nav {
+    display: none !important;
+  }
+
+  /* Main content */
+
+  main .content-panel {
+    width: 100%;
+    max-width: 100%;
+    padding: 14px !important;
+    border-radius: 16px !important;
+    overflow-x: hidden;
+  }
+
+  /* Typography */
+
+  main h1 {
+    font-size: clamp(1.25rem, 5vw, 1.75rem);
+    line-height: 1.25;
+  }
+
+  main h2 {
+    font-size: clamp(1.05rem, 4.2vw, 1.375rem);
+    line-height: 1.3;
+  }
+
+  /* Cards */
+
+  .content-panel .glass-card,
+  .content-panel .content-card {
+    width: 100%;
+    min-width: 0;
+    padding: 14px;
+  }
+
+  /* Flex layouts */
+
+  .content-panel .flex {
+    min-width: 0;
+  }
+
+  .content-panel .flex.gap-2,
+  .content-panel .flex.gap-3 {
+    flex-wrap: wrap;
+  }
+
+  /* Tables */
+
+  .content-panel .overflow-x-auto {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .content-panel table {
+    display: table;
+    width: 100%;
+    min-width: 580px;
+    font-size: 12px;
+  }
+
+  .content-panel th,
+  .content-panel td {
+    padding: 9px 10px;
+    white-space: normal;
+  }
+
+  /* Forms */
+
+  .content-panel input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .content-panel select,
+  .content-panel textarea {
+    width: 100%;
+    min-width: 0;
+    font-size: 16px;
+  }
+
+  .content-panel button {
+    min-height: 38px;
+  }
+
+  /* Map */
+
+  .leaflet-container {
+    width: 100%;
+    height: 320px !important;
+    min-height: 280px;
+  }
+
+  /* Dialog / Modal */
+
+  [role="dialog"] {
+    width: calc(100vw - 24px) !important;
+    max-width: 100% !important;
+    max-height: 85vh;
+    overflow-y: auto;
+  }
+
+  /* Images */
+
+  .content-panel img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  /* Footer */
+
+  footer {
+    padding: 16px 12px !important;
+    font-size: 10px !important;
+    flex-wrap: wrap;
+    text-align: center;
+  }
+
+}
+
+
+/* =====================================================
+   SMALL MOBILE
+   Below 380px
+   ===================================================== */
+
+@media (max-width: 380px) {
+
+  main {
+    padding: 8px 8px 5rem 8px !important;
+  }
+
+  main .content-panel {
+    padding: 11px !important;
+  }
+
+  header .text-lg {
+    font-size: 15px;
+  }
+
+  .leaflet-container {
+    height: 260px !important;
+  }
+
+}
+
+
+/* =====================================================
+   LARGE DESKTOP
+   1440px and above
+   ===================================================== */
+
+@media (min-width: 1440px) {
+
+  main .content-panel {
+    max-width: 100%;
+  }
+
+  .leaflet-container {
+    min-height: 400px;
+  }
+
+}
