@@ -1,7 +1,7 @@
 -- ============================================================================
--- ResapWatch Unified Relational Database Schema (ERD Ready)
+-- ResapWatch Relational Database Schema (Clean ERD)
 -- Database: resapwatch_db
--- Engine: InnoDB (Full Foreign Key Constraints & Referential Integrity)
+-- Engine: InnoDB
 -- ============================================================================
 
 CREATE DATABASE IF NOT EXISTS `resapwatch_db`
@@ -11,7 +11,7 @@ CREATE DATABASE IF NOT EXISTS `resapwatch_db`
 USE `resapwatch_db`;
 
 -- ----------------------------------------------------------------------------
--- 1. Table: flood_risk_zones (Master Zona Risiko Banjir)
+-- 1. Table: flood_risk_zones (Referensi Zona Risiko Banjir per Wilayah)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `flood_risk_zones` (
   `id` INT NOT NULL AUTO_INCREMENT,
@@ -25,8 +25,7 @@ CREATE TABLE IF NOT EXISTS `flood_risk_zones` (
   `last_major_flood` VARCHAR(100) DEFAULT NULL,
   `recommended_action` TEXT DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_zone_name` (`zone_name`),
-  KEY `idx_zones_district` (`district`)
+  UNIQUE KEY `uq_zone_name` (`zone_name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
@@ -55,12 +54,10 @@ CREATE TABLE IF NOT EXISTS `users` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 3. Table: wells (Master Sumur Resapan -> flood_risk_zones, users)
+-- 3. Table: wells (Master Sumur Resapan)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `wells` (
   `id` VARCHAR(64) NOT NULL,
-  `zone_id` INT DEFAULT NULL,
-  `inspector_id` VARCHAR(64) DEFAULT NULL,
   `name` VARCHAR(191) NOT NULL,
   `code` VARCHAR(64) NOT NULL,
   `district` VARCHAR(100) NOT NULL,
@@ -81,11 +78,7 @@ CREATE TABLE IF NOT EXISTS `wells` (
   `photo_url` LONGTEXT DEFAULT NULL,
   `maintenance_status` VARCHAR(64) DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_wells_code` (`code`),
-  KEY `idx_wells_zone` (`zone_id`),
-  KEY `idx_wells_inspector` (`inspector_id`),
-  CONSTRAINT `fk_wells_zone` FOREIGN KEY (`zone_id`) REFERENCES `flood_risk_zones` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
-  CONSTRAINT `fk_wells_inspector` FOREIGN KEY (`inspector_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+  UNIQUE KEY `uq_wells_code` (`code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
@@ -128,16 +121,12 @@ CREATE TABLE IF NOT EXISTS `community_reports` (
   PRIMARY KEY (`id`),
   KEY `idx_reports_reporter` (`reporter_id`),
   KEY `idx_reports_well` (`well_id`),
-  KEY `idx_reports_inspector` (`assigned_inspector_id`),
-  KEY `idx_reports_technician` (`assigned_technician_id`),
   CONSTRAINT `fk_reports_reporter` FOREIGN KEY (`reporter_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
-  CONSTRAINT `fk_reports_well` FOREIGN KEY (`well_id`) REFERENCES `wells` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
-  CONSTRAINT `fk_reports_inspector` FOREIGN KEY (`assigned_inspector_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
-  CONSTRAINT `fk_reports_technician` FOREIGN KEY (`assigned_technician_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+  CONSTRAINT `fk_reports_well` FOREIGN KEY (`well_id`) REFERENCES `wells` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 5. Table: patrol_tasks (Tugas Patroli -> community_reports, users, wells)
+-- 5. Table: patrol_tasks (Tugas Patroli Inspector -> community_reports, users, wells)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `patrol_tasks` (
   `id` VARCHAR(64) NOT NULL,
@@ -176,7 +165,7 @@ CREATE TABLE IF NOT EXISTS `patrol_tasks` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 6. Table: ai_analyses (Analisis AI -> users, wells, community_reports, patrol_tasks)
+-- 6. Table: ai_analyses (Hasil AI Vision -> users, wells, community_reports)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `ai_analyses` (
   `id` VARCHAR(64) NOT NULL,
@@ -209,20 +198,17 @@ CREATE TABLE IF NOT EXISTS `ai_analyses` (
   KEY `idx_ai_submitted_by` (`submitted_by_id`),
   KEY `idx_ai_well` (`well_id`),
   KEY `idx_ai_report` (`linked_report_id`),
-  KEY `idx_ai_patrol` (`linked_patrol_id`),
   CONSTRAINT `fk_ai_submitted_by` FOREIGN KEY (`submitted_by_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_ai_well` FOREIGN KEY (`well_id`) REFERENCES `wells` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
-  CONSTRAINT `fk_ai_report` FOREIGN KEY (`linked_report_id`) REFERENCES `community_reports` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
-  CONSTRAINT `fk_ai_patrol` FOREIGN KEY (`linked_patrol_id`) REFERENCES `patrol_tasks` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+  CONSTRAINT `fk_ai_report` FOREIGN KEY (`linked_report_id`) REFERENCES `community_reports` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 7. Table: inspections (Audit Inspeksi -> wells, users, ai_analyses, community_reports)
+-- 7. Table: inspections (Audit Inspeksi -> wells, ai_analyses, community_reports)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `inspections` (
   `id` VARCHAR(64) NOT NULL,
   `well_id` VARCHAR(64) DEFAULT NULL,
-  `inspector_id` VARCHAR(64) DEFAULT NULL,
   `well_name` VARCHAR(191) DEFAULT NULL,
   `district` VARCHAR(100) DEFAULT NULL,
   `date` VARCHAR(32) DEFAULT NULL,
@@ -242,17 +228,15 @@ CREATE TABLE IF NOT EXISTS `inspections` (
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_inspections_well` (`well_id`),
-  KEY `idx_inspections_inspector` (`inspector_id`),
   KEY `idx_inspections_ai` (`ai_analysis_id`),
   KEY `idx_inspections_report` (`linked_report_id`),
   CONSTRAINT `fk_inspections_well` FOREIGN KEY (`well_id`) REFERENCES `wells` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
-  CONSTRAINT `fk_inspections_inspector` FOREIGN KEY (`inspector_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_inspections_ai` FOREIGN KEY (`ai_analysis_id`) REFERENCES `ai_analyses` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_inspections_report` FOREIGN KEY (`linked_report_id`) REFERENCES `community_reports` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 8. Table: maintenance_orders (Perbaikan Teknisi -> wells, users, ai_analyses, community_reports, patrol_tasks)
+-- 8. Table: maintenance_orders (Perbaikan Teknisi -> wells, users, ai_analyses, community_reports)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `maintenance_orders` (
   `id` VARCHAR(64) NOT NULL,
@@ -290,12 +274,10 @@ CREATE TABLE IF NOT EXISTS `maintenance_orders` (
   KEY `idx_maintenance_technician` (`assigned_technician_id`),
   KEY `idx_maintenance_ai` (`linked_ai_analysis_id`),
   KEY `idx_maintenance_report` (`linked_report_id`),
-  KEY `idx_maintenance_patrol` (`linked_patrol_id`),
   CONSTRAINT `fk_maintenance_well` FOREIGN KEY (`well_id`) REFERENCES `wells` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_maintenance_technician` FOREIGN KEY (`assigned_technician_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_maintenance_ai` FOREIGN KEY (`linked_ai_analysis_id`) REFERENCES `ai_analyses` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
-  CONSTRAINT `fk_maintenance_report` FOREIGN KEY (`linked_report_id`) REFERENCES `community_reports` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
-  CONSTRAINT `fk_maintenance_patrol` FOREIGN KEY (`linked_patrol_id`) REFERENCES `patrol_tasks` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+  CONSTRAINT `fk_maintenance_report` FOREIGN KEY (`linked_report_id`) REFERENCES `community_reports` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
@@ -323,20 +305,20 @@ VALUES
   ('USR-COM-01', 'budi.santoso@gmail.com', 'warga123', 'Budi Santoso', 'community', 'Community Member (Citizen)', NULL, NULL, '+62 815-1234-5678', 'Jakarta Barat', 'Rawa Buaya', 'RT 04 / RW 02', NULL, NULL, 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80');
 
 -- ----------------------------------------------------------------------------
--- Seed Data: wells (linked to flood_risk_zones & users)
+-- Seed Data: wells
 -- ----------------------------------------------------------------------------
 INSERT IGNORE INTO `wells`
-  (`id`, `zone_id`, `inspector_id`, `name`, `code`, `district`, `subdistrict`, `address`, `latitude`, `longitude`, `depth_meters`, `diameter_cm`, `install_year`, `type`, `current_condition`, `priority_level`, `flood_vulnerability`, `last_inspected`, `inspector_name`, `notes`, `photo_url`, `maintenance_status`)
+  (`id`, `name`, `code`, `district`, `subdistrict`, `address`, `latitude`, `longitude`, `depth_meters`, `diameter_cm`, `install_year`, `type`, `current_condition`, `priority_level`, `flood_vulnerability`, `last_inspected`, `inspector_name`, `notes`, `photo_url`, `maintenance_status`)
 VALUES
-  ('RW-JKT-001', 1, NULL, 'Sumur Resapan Rawa Buaya RW 02', 'SR-JB-RB-02', 'Jakarta Barat', 'Cengkareng', 'Jl. Daan Mogot KM 12, Kel. Rawa Buaya', -6.1585, 106.7328, 3.2, 100, 2022, 'Modular Perforated Concrete', 'Visible Blockage', 'High', 'High', '2026-11-12', 'Andi Prasetyo', 'Timbunan lumpur basah, daun busuk, dan ranting menutupi lubang chamber sumur resapan.', NULL, 'In Progress'),
-  ('RW-JKT-002', 2, 'USR-INS-01', 'Sumur Resapan Penjaringan Blok B', 'SR-JU-PJ-14', 'Jakarta Utara', 'Penjaringan', 'Jl. Pluit Raya Selatan No. 45', -6.1265, 106.7912, 2.8, 120, 2021, 'Gravel-Filled Infiltration Trench', 'Visible Blockage', 'High', 'High', '2026-11-14', 'Siti Rahmawati', 'Grill besi lingkaran tertutup daun kering dan tanah sedimen mengering di sekeliling cor.', NULL, 'Pending'),
-  ('RW-JKT-003', 5, NULL, 'Sumur Resapan Menteng Taman Suropati', 'SR-JP-MT-08', 'Jakarta Pusat', 'Menteng', 'Kawasan Taman Suropati RT 05 / RW 01', -6.1994, 106.8327, 4, 80, 2023, 'Modular Infiltration Basin', 'No Visible Blockage', 'Low', 'Low', '2026-11-10', 'Faisal Tanjung', 'Kondisi sumur resapan bersih di area rumput hijau, lubang bukaan pelat beton terbuka lancar.', NULL, 'Completed'),
-  ('RW-JKT-004', 6, NULL, 'Sumur Resapan Tebet Eco Park Utara', 'SR-JS-TB-03', 'Jakarta Selatan', 'Tebet', 'Jl. Tebet Barat Raya, Jalur Hijau No. 12', -6.2361, 106.8532, 3.5, 100, 2022, 'Perforated Concrete Rings', 'No Visible Blockage', 'Low', 'Low', '2026-11-08', 'Andi Prasetyo', 'Tutup pelat beton bulat bersih di taman rumput, tidak ada timbunan sampah penghambat resapan.', NULL, 'Completed'),
-  ('RW-JKT-005', 3, NULL, 'Sumur Resapan Kampung Melayu Flyover', 'SR-JT-KM-19', 'Jakarta Timur', 'Jatinegara', 'Kolong Flyover Kampung Melayu RT 11/RW 03', -6.2248, 106.8643, 3, 100, 2020, 'Standard Porous Well', 'Visible Blockage', 'High', 'High', '2026-11-13', 'Reza Mahendra', 'Tumpukan daun kering menumpuk di atas grill besi saluran pinggir jalan dekat bibir sumur.', NULL, 'Pending'),
-  ('RW-JKT-006', 1, NULL, 'Sumur Resapan Kebon Jeruk Kedoya', 'SR-JB-KJ-05', 'Jakarta Barat', 'Kebon Jeruk', 'Jl. Kedoya Raya RT 04 / RW 08', -6.1772, 106.7621, 3.1, 100, 2023, 'Modular Infiltration Basin', 'Unclear', 'Provisional', 'Medium', '2026-11-03', 'Dewi Lestari', 'Sumur berjeruji dalam galian batu kerikil memerlukan verifikasi fisik ulang laju peresapan.', NULL, 'Pending'),
-  ('RW-JKT-007', 5, 'USR-INS-01', 'Sumur Resapan Kemayoran Angkasa', 'SR-JP-KM-22', 'Jakarta Pusat', 'Kemayoran', 'Jl. Angkasa Raya Jalur Lambat', -6.1542, 106.8481, 3.8, 120, 2021, 'Precast Concrete Chamber', 'Visible Blockage', 'Medium', 'Medium', '2026-11-09', 'Siti Rahmawati', 'Bukaan grill kotak penuh dedaunan gugur dari pepohonan jalur lambat.', NULL, 'Completed'),
-  ('RW-JKT-008', 4, NULL, 'Sumur Resapan Cipinang Melayu', 'SR-JT-CP-07', 'Jakarta Timur', 'Makasar', 'Jl. Inspeksi Kali Sunter RT 02 / RW 04', -6.2511, 106.9015, 2.9, 100, 2021, 'Standard Porous Well', 'Visible Blockage', 'High', 'High', '2026-11-11', 'Reza Mahendra', 'Inlet chamber tertutup lumpur pekat dan seresah daun bercampur genangan air.', NULL, 'In Progress'),
-  ('RW-JKT-009', 6, NULL, 'Sumur Resapan Cilandak Town Square Area', 'SR-JS-CL-11', 'Jakarta Selatan', 'Cilandak', 'Jl. TB Simatupang Koridor Barat', -6.2941, 106.7989, 4.2, 100, 2024, 'Modular Infiltration Basin', 'No Visible Blockage', 'Low', 'Low', '2026-11-07', 'Faisal Tanjung', 'Pelat beton melingkar terawat rapi di taman rumput, tidak ada sampah yang menyumbat lubang.', NULL, 'Completed'),
-  ('RW-JKT-010', 2, NULL, 'Sumur Resapan Pademangan Barat', 'SR-JU-PD-04', 'Jakarta Utara', 'Pademangan', 'Jl. Budi Mulia RT 07 / RW 11', -6.1368, 106.8374, 2.7, 120, 2022, 'Perforated Concrete Rings', 'Visible Blockage', 'High', 'High', '2026-11-15', 'Dewi Lestari', 'Grill inlet tertutup tumpukan daun kering tebal di tepi saluran air jalan.', NULL, 'Pending'),
-  ('RW-JKT-011', 1, NULL, 'Sumur Resapan Pesing Poglar', 'SR-JB-PS-16', 'Jakarta Barat', 'Grogol Petamburan', 'Jl. Tubagus Angke RT 09 / RW 05', -6.1511, 106.7725, 3, 100, 2020, 'Standard Porous Well', 'Unclear', 'Provisional', 'High', '2026-10-29', 'Andi Prasetyo', 'Struktur sumur berkerikil dan berjeruji besi kotak perlu cek lapangan lebih lanjut.', NULL, 'Pending'),
-  ('RW-JKT-012', 6, 'USR-INS-01', 'Sumur Resapan Pejaten Barat', 'SR-JS-PJ-09', 'Jakarta Selatan', 'Pasar Minggu', 'Jl. Pejaten Barat Raya No. 18', -6.2731, 106.8284, 3.6, 100, 2023, 'Modular Infiltration Basin', 'Visible Blockage', 'Medium', 'Medium', '2026-11-06', 'Siti Rahmawati', 'Jeruji besi lingkaran tertimbun dedaunan kering di area pedestrian.', NULL, 'Completed');
+  ('RW-JKT-001', 'Sumur Resapan Rawa Buaya RW 02', 'SR-JB-RB-02', 'Jakarta Barat', 'Cengkareng', 'Jl. Daan Mogot KM 12, Kel. Rawa Buaya', -6.1585, 106.7328, 3.2, 100, 2022, 'Modular Perforated Concrete', 'Visible Blockage', 'High', 'High', '2026-11-12', 'Andi Prasetyo', 'Timbunan lumpur basah, daun busuk, dan ranting menutupi lubang chamber sumur resapan.', NULL, 'In Progress'),
+  ('RW-JKT-002', 'Sumur Resapan Penjaringan Blok B', 'SR-JU-PJ-14', 'Jakarta Utara', 'Penjaringan', 'Jl. Pluit Raya Selatan No. 45', -6.1265, 106.7912, 2.8, 120, 2021, 'Gravel-Filled Infiltration Trench', 'Visible Blockage', 'High', 'High', '2026-11-14', 'Siti Rahmawati', 'Grill besi lingkaran tertutup daun kering dan tanah sedimen mengering di sekeliling cor.', NULL, 'Pending'),
+  ('RW-JKT-003', 'Sumur Resapan Menteng Taman Suropati', 'SR-JP-MT-08', 'Jakarta Pusat', 'Menteng', 'Kawasan Taman Suropati RT 05 / RW 01', -6.1994, 106.8327, 4, 80, 2023, 'Modular Infiltration Basin', 'No Visible Blockage', 'Low', 'Low', '2026-11-10', 'Faisal Tanjung', 'Kondisi sumur resapan bersih di area rumput hijau, lubang bukaan pelat beton terbuka lancar.', NULL, 'Completed'),
+  ('RW-JKT-004', 'Sumur Resapan Tebet Eco Park Utara', 'SR-JS-TB-03', 'Jakarta Selatan', 'Tebet', 'Jl. Tebet Barat Raya, Jalur Hijau No. 12', -6.2361, 106.8532, 3.5, 100, 2022, 'Perforated Concrete Rings', 'No Visible Blockage', 'Low', 'Low', '2026-11-08', 'Andi Prasetyo', 'Tutup pelat beton bulat bersih di taman rumput, tidak ada timbunan sampah penghambat resapan.', NULL, 'Completed'),
+  ('RW-JKT-005', 'Sumur Resapan Kampung Melayu Flyover', 'SR-JT-KM-19', 'Jakarta Timur', 'Jatinegara', 'Kolong Flyover Kampung Melayu RT 11/RW 03', -6.2248, 106.8643, 3, 100, 2020, 'Standard Porous Well', 'Visible Blockage', 'High', 'High', '2026-11-13', 'Reza Mahendra', 'Tumpukan daun kering menumpuk di atas grill besi saluran pinggir jalan dekat bibir sumur.', NULL, 'Pending'),
+  ('RW-JKT-006', 'Sumur Resapan Kebon Jeruk Kedoya', 'SR-JB-KJ-05', 'Jakarta Barat', 'Kebon Jeruk', 'Jl. Kedoya Raya RT 04 / RW 08', -6.1772, 106.7621, 3.1, 100, 2023, 'Modular Infiltration Basin', 'Unclear', 'Provisional', 'Medium', '2026-11-03', 'Dewi Lestari', 'Sumur berjeruji dalam galian batu kerikil memerlukan verifikasi fisik ulang laju peresapan.', NULL, 'Pending'),
+  ('RW-JKT-007', 'Sumur Resapan Kemayoran Angkasa', 'SR-JP-KM-22', 'Jakarta Pusat', 'Kemayoran', 'Jl. Angkasa Raya Jalur Lambat', -6.1542, 106.8481, 3.8, 120, 2021, 'Precast Concrete Chamber', 'Visible Blockage', 'Medium', 'Medium', '2026-11-09', 'Siti Rahmawati', 'Bukaan grill kotak penuh dedaunan gugur dari pepohonan jalur lambat.', NULL, 'Completed'),
+  ('RW-JKT-008', 'Sumur Resapan Cipinang Melayu', 'SR-JT-CP-07', 'Jakarta Timur', 'Makasar', 'Jl. Inspeksi Kali Sunter RT 02 / RW 04', -6.2511, 106.9015, 2.9, 100, 2021, 'Standard Porous Well', 'Visible Blockage', 'High', 'High', '2026-11-11', 'Reza Mahendra', 'Inlet chamber tertutup lumpur pekat dan seresah daun bercampur genangan air.', NULL, 'In Progress'),
+  ('RW-JKT-009', 'Sumur Resapan Cilandak Town Square Area', 'SR-JS-CL-11', 'Jakarta Selatan', 'Cilandak', 'Jl. TB Simatupang Koridor Barat', -6.2941, 106.7989, 4.2, 100, 2024, 'Modular Infiltration Basin', 'No Visible Blockage', 'Low', 'Low', '2026-11-07', 'Faisal Tanjung', 'Pelat beton melingkar terawat rapi di taman rumput, tidak ada sampah yang menyumbat lubang.', NULL, 'Completed'),
+  ('RW-JKT-010', 'Sumur Resapan Pademangan Barat', 'SR-JU-PD-04', 'Jakarta Utara', 'Pademangan', 'Jl. Budi Mulia RT 07 / RW 11', -6.1368, 106.8374, 2.7, 120, 2022, 'Perforated Concrete Rings', 'Visible Blockage', 'High', 'High', '2026-11-15', 'Dewi Lestari', 'Grill inlet tertutup tumpukan daun kering tebal di tepi saluran air jalan.', NULL, 'Pending'),
+  ('RW-JKT-011', 'Sumur Resapan Pesing Poglar', 'SR-JB-PS-16', 'Jakarta Barat', 'Grogol Petamburan', 'Jl. Tubagus Angke RT 09 / RW 05', -6.1511, 106.7725, 3, 100, 2020, 'Standard Porous Well', 'Unclear', 'Provisional', 'High', '2026-10-29', 'Andi Prasetyo', 'Struktur sumur berkerikil dan berjeruji besi kotak perlu cek lapangan lebih lanjut.', NULL, 'Pending'),
+  ('RW-JKT-012', 'Sumur Resapan Pejaten Barat', 'SR-JS-PJ-09', 'Jakarta Selatan', 'Pasar Minggu', 'Jl. Pejaten Barat Raya No. 18', -6.2731, 106.8284, 3.6, 100, 2023, 'Modular Infiltration Basin', 'Visible Blockage', 'Medium', 'Medium', '2026-11-06', 'Siti Rahmawati', 'Jeruji besi lingkaran tertimbun dedaunan kering di area pedestrian.', NULL, 'Completed');

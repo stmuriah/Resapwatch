@@ -33,8 +33,6 @@ function fkOrNull($val, array $validSet, array &$extraOverrides = [], string $ex
 function mapWellRow(array $r): array {
     return [
         'id' => $r['id'],
-        'zoneId' => $r['zone_id'] !== null ? (int)$r['zone_id'] : null,
-        'inspectorId' => $r['inspector_id'] ?? null,
         'name' => $r['name'],
         'code' => $r['code'],
         'district' => $r['district'],
@@ -75,7 +73,6 @@ function mapInspectionRow(array $r): array {
     $known = [
         'id' => $r['id'],
         'wellId' => $r['well_id'],
-        'inspectorId' => $r['inspector_id'] ?? null,
         'wellName' => $r['well_name'],
         'district' => $r['district'],
         'date' => $r['date'],
@@ -252,23 +249,11 @@ function deleteRemovedRows(PDO $pdo, string $table, array $items): void {
     $stmt->execute($ids);
 }
 
-function syncWells(PDO $pdo, array $wells, array $validUsers): void {
-    $zonesByDistrict = [];
-    foreach ($pdo->query('SELECT id, district FROM flood_risk_zones ORDER BY id ASC') as $z) {
-        if (!isset($zonesByDistrict[$z['district']])) {
-            $zonesByDistrict[$z['district']] = (int)$z['id'];
-        }
-    }
-    $usersByName = [];
-    foreach ($pdo->query('SELECT id, name FROM users') as $u) {
-        $usersByName[strtolower($u['name'])] = $u['id'];
-    }
-
+function syncWells(PDO $pdo, array $wells): void {
     $stmt = $pdo->prepare(
-        'INSERT INTO wells (id, zone_id, inspector_id, name, code, district, subdistrict, address, latitude, longitude, depth_meters, diameter_cm, install_year, type, current_condition, priority_level, flood_vulnerability, last_inspected, inspector_name, notes, photo_url, maintenance_status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        'INSERT INTO wells (id, name, code, district, subdistrict, address, latitude, longitude, depth_meters, diameter_cm, install_year, type, current_condition, priority_level, flood_vulnerability, last_inspected, inspector_name, notes, photo_url, maintenance_status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON DUPLICATE KEY UPDATE
-           zone_id = VALUES(zone_id), inspector_id = VALUES(inspector_id),
            name = VALUES(name), code = VALUES(code), district = VALUES(district), subdistrict = VALUES(subdistrict),
            address = VALUES(address), latitude = VALUES(latitude), longitude = VALUES(longitude),
            depth_meters = VALUES(depth_meters), diameter_cm = VALUES(diameter_cm), install_year = VALUES(install_year),
@@ -279,13 +264,9 @@ function syncWells(PDO $pdo, array $wells, array $validUsers): void {
     );
     foreach ($wells as $w) {
         $coords = $w['coordinates'] ?? [-6.1754, 106.8272];
-        $zoneId = $w['zoneId'] ?? ($zonesByDistrict[$w['district'] ?? ''] ?? null);
-        $insId = fkOrNull($w['inspectorId'] ?? ($usersByName[strtolower((string)($w['inspectorName'] ?? ''))] ?? null), $validUsers);
 
         $stmt->execute([
             $w['id'],
-            $zoneId,
-            $insId,
             $w['name'] ?? '',
             $w['code'] ?? '',
             $w['district'] ?? '',
@@ -334,8 +315,6 @@ function syncCommunityReports(PDO $pdo, array $items, array $validUsers, array $
         $extraOverrides = [];
         $reporterId = fkOrNull($r['reporterId'] ?? null, $validUsers);
         $wellId = fkOrNull($r['wellId'] ?? null, $validWells, $extraOverrides, 'wellId');
-        $inspectorId = fkOrNull($r['assignedInspectorId'] ?? null, $validUsers);
-        $technicianId = fkOrNull($r['assignedTechnicianId'] ?? null, $validUsers);
 
         $stmt->execute([
             $r['id'], $reporterId, $r['reporterName'] ?? null, $r['reporterEmail'] ?? null,
@@ -345,8 +324,8 @@ function syncCommunityReports(PDO $pdo, array $items, array $validUsers, array $
             $r['status'] ?? null, $r['submittedAt'] ?? null, $r['timestamp'] ?? null, $r['verifiedAt'] ?? null,
             $r['verifiedBy'] ?? null, $r['resolvedAt'] ?? null, $r['adminNotes'] ?? null,
             encodeJsonField($r['adminAiAnalysis'] ?? null), encodeJsonField($r['inspectorVerification'] ?? null),
-            $r['linkedPatrolId'] ?? null, $r['linkedMaintenanceId'] ?? null, $inspectorId,
-            $r['assignedInspector'] ?? null, $technicianId, $r['assignedTechnician'] ?? null,
+            $r['linkedPatrolId'] ?? null, $r['linkedMaintenanceId'] ?? null, $r['assignedInspectorId'] ?? null,
+            $r['assignedInspector'] ?? null, $r['assignedTechnicianId'] ?? null, $r['assignedTechnician'] ?? null,
             $r['technicianAfterPhoto'] ?? null, $r['technicianNotes'] ?? null, buildExtra($r, $knownKeys, $extraOverrides)
         ]);
     }
@@ -392,7 +371,7 @@ function syncPatrolTasks(PDO $pdo, array $items, array $validUsers, array $valid
     }
 }
 
-function syncAiAnalyses(PDO $pdo, array $items, array $validUsers, array $validWells, array $validReports, array $validPatrols): void {
+function syncAiAnalyses(PDO $pdo, array $items, array $validUsers, array $validWells, array $validReports): void {
     if (empty($items)) return;
     $knownKeys = ['id','sourceRole','submittedById','submittedByName','wellId','wellName','district','locationLabel','photoUrl','detectedIssue','classification','severity','confidence','confidenceScore','features','recommendation','notes','linkedReportId','linkedPatrolId','linkedMaintenanceId','status','createdAt','reviewedAt','reviewedBy','adminDecisionNotes'];
     $stmt = $pdo->prepare(
@@ -417,7 +396,6 @@ function syncAiAnalyses(PDO $pdo, array $items, array $validUsers, array $validW
         $submittedById = fkOrNull($a['submittedById'] ?? null, $validUsers);
         $wellId = fkOrNull($a['wellId'] ?? null, $validWells, $extraOverrides, 'wellId');
         $linkedReportId = fkOrNull($a['linkedReportId'] ?? null, $validReports);
-        $linkedPatrolId = fkOrNull($a['linkedPatrolId'] ?? null, $validPatrols);
 
         $stmt->execute([
             $a['id'], $a['sourceRole'] ?? null, $submittedById, $a['submittedByName'] ?? null,
@@ -425,25 +403,21 @@ function syncAiAnalyses(PDO $pdo, array $items, array $validUsers, array $validW
             $a['photoUrl'] ?? null, $a['detectedIssue'] ?? null, $a['classification'] ?? null, $a['severity'] ?? null,
             $a['confidence'] ?? null, $a['confidenceScore'] ?? null, encodeJsonField($a['features'] ?? []),
             $a['recommendation'] ?? null, $a['notes'] ?? null, $linkedReportId,
-            $linkedPatrolId, $a['linkedMaintenanceId'] ?? null, $a['status'] ?? null,
+            $a['linkedPatrolId'] ?? null, $a['linkedMaintenanceId'] ?? null, $a['status'] ?? null,
             $a['createdAt'] ?? null, $a['reviewedAt'] ?? null, $a['reviewedBy'] ?? null,
             $a['adminDecisionNotes'] ?? null, buildExtra($a, $knownKeys, $extraOverrides)
         ]);
     }
 }
 
-function syncInspections(PDO $pdo, array $items, array $validUsers, array $validWells, array $validAi, array $validReports): void {
+function syncInspections(PDO $pdo, array $items, array $validWells, array $validAi, array $validReports): void {
     if (empty($items)) return;
-    $usersByName = [];
-    foreach ($pdo->query('SELECT id, name FROM users') as $u) {
-        $usersByName[strtolower($u['name'])] = $u['id'];
-    }
-    $knownKeys = ['id','wellId','inspectorId','wellName','district','date','inspector','result','condition','confidence','status','verificationNote','blockageTypes','notes','photoUrl','aiAnalysisId','sourceRole','linkedReportId'];
+    $knownKeys = ['id','wellId','wellName','district','date','inspector','result','condition','confidence','status','verificationNote','blockageTypes','notes','photoUrl','aiAnalysisId','sourceRole','linkedReportId'];
     $stmt = $pdo->prepare(
-        'INSERT INTO inspections (id, well_id, inspector_id, well_name, district, date, inspector, result, condition_label, confidence, status, verification_note, blockage_types, notes, photo_url, ai_analysis_id, source_role, linked_report_id, extra_json)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        'INSERT INTO inspections (id, well_id, well_name, district, date, inspector, result, condition_label, confidence, status, verification_note, blockage_types, notes, photo_url, ai_analysis_id, source_role, linked_report_id, extra_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON DUPLICATE KEY UPDATE
-           well_id = VALUES(well_id), inspector_id = VALUES(inspector_id), well_name = VALUES(well_name),
+           well_id = VALUES(well_id), well_name = VALUES(well_name),
            district = VALUES(district), date = VALUES(date), inspector = VALUES(inspector),
            result = VALUES(result), condition_label = VALUES(condition_label), confidence = VALUES(confidence),
            status = VALUES(status), verification_note = VALUES(verification_note), blockage_types = VALUES(blockage_types),
@@ -454,12 +428,11 @@ function syncInspections(PDO $pdo, array $items, array $validUsers, array $valid
     foreach ($items as $i) {
         $extraOverrides = [];
         $wellId = fkOrNull($i['wellId'] ?? null, $validWells, $extraOverrides, 'wellId');
-        $insId = fkOrNull($i['inspectorId'] ?? ($usersByName[strtolower((string)($i['inspector'] ?? ''))] ?? null), $validUsers);
         $aiId = fkOrNull($i['aiAnalysisId'] ?? null, $validAi);
         $repId = fkOrNull($i['linkedReportId'] ?? null, $validReports);
 
         $stmt->execute([
-            $i['id'], $wellId, $insId, $i['wellName'] ?? null, $i['district'] ?? null, $i['date'] ?? null,
+            $i['id'], $wellId, $i['wellName'] ?? null, $i['district'] ?? null, $i['date'] ?? null,
             $i['inspector'] ?? null, $i['result'] ?? null, $i['condition'] ?? null, $i['confidence'] ?? null,
             $i['status'] ?? null, $i['verificationNote'] ?? null, encodeJsonField($i['blockageTypes'] ?? []),
             $i['notes'] ?? null, $i['photoUrl'] ?? null, $aiId, $i['sourceRole'] ?? null,
@@ -468,7 +441,7 @@ function syncInspections(PDO $pdo, array $items, array $validUsers, array $valid
     }
 }
 
-function syncMaintenance(PDO $pdo, array $items, array $validUsers, array $validWells, array $validAi, array $validReports, array $validPatrols): void {
+function syncMaintenance(PDO $pdo, array $items, array $validUsers, array $validWells, array $validAi, array $validReports): void {
     if (empty($items)) return;
     $knownKeys = ['id','wellId','wellName','district','location','reportDate','targetCompletion','completionDate','status','priority','assignedTeam','assignedTechnicianId','leadTechnician','actionType','issueDescription','beforePhoto','afterPhoto','progressPercent','sourceType','linkedAiAnalysisId','linkedReportId','linkedPatrolId','inspectorSummary','aiSummary','activityLog','notes','resolutionNotes','adminVerifiedBy','adminVerifiedAt'];
     $stmt = $pdo->prepare(
@@ -495,7 +468,6 @@ function syncMaintenance(PDO $pdo, array $items, array $validUsers, array $valid
         $techId = fkOrNull($m['assignedTechnicianId'] ?? null, $validUsers);
         $aiId = fkOrNull($m['linkedAiAnalysisId'] ?? null, $validAi);
         $repId = fkOrNull($m['linkedReportId'] ?? null, $validReports);
-        $patId = fkOrNull($m['linkedPatrolId'] ?? null, $validPatrols);
 
         $stmt->execute([
             $m['id'], $wellId, $m['wellName'] ?? null, $m['district'] ?? null, $m['location'] ?? null,
@@ -503,7 +475,7 @@ function syncMaintenance(PDO $pdo, array $items, array $validUsers, array $valid
             $m['priority'] ?? null, $m['assignedTeam'] ?? null, $techId, $m['leadTechnician'] ?? null,
             $m['actionType'] ?? null, $m['issueDescription'] ?? null, $m['beforePhoto'] ?? null, $m['afterPhoto'] ?? null,
             (int)($m['progressPercent'] ?? 0), $m['sourceType'] ?? null, $aiId,
-            $repId, $patId, $m['inspectorSummary'] ?? null,
+            $repId, $m['linkedPatrolId'] ?? null, $m['inspectorSummary'] ?? null,
             $m['aiSummary'] ?? null, encodeJsonField($m['activityLog'] ?? []), $m['notes'] ?? null,
             $m['resolutionNotes'] ?? null, $m['adminVerifiedBy'] ?? null, $m['adminVerifiedAt'] ?? null,
             buildExtra($m, $knownKeys, $extraOverrides)
@@ -574,7 +546,7 @@ try {
         $validUsers = fetchValidSet($pdo, 'users');
 
         if (isset($body['wells']) && is_array($body['wells'])) {
-            syncWells($pdo, $body['wells'], $validUsers);
+            syncWells($pdo, $body['wells']);
         }
         $validWells = fetchValidSet($pdo, 'wells');
 
@@ -586,19 +558,18 @@ try {
         if (isset($body['patrolTasks']) && is_array($body['patrolTasks'])) {
             syncPatrolTasks($pdo, $body['patrolTasks'], $validUsers, $validWells, $validReports);
         }
-        $validPatrols = fetchValidSet($pdo, 'patrol_tasks');
 
         if (isset($body['aiAnalyses']) && is_array($body['aiAnalyses'])) {
-            syncAiAnalyses($pdo, $body['aiAnalyses'], $validUsers, $validWells, $validReports, $validPatrols);
+            syncAiAnalyses($pdo, $body['aiAnalyses'], $validUsers, $validWells, $validReports);
         }
         $validAi = fetchValidSet($pdo, 'ai_analyses');
 
         if (isset($body['inspections']) && is_array($body['inspections'])) {
-            syncInspections($pdo, $body['inspections'], $validUsers, $validWells, $validAi, $validReports);
+            syncInspections($pdo, $body['inspections'], $validWells, $validAi, $validReports);
         }
 
         if (isset($body['maintenance']) && is_array($body['maintenance'])) {
-            syncMaintenance($pdo, $body['maintenance'], $validUsers, $validWells, $validAi, $validReports, $validPatrols);
+            syncMaintenance($pdo, $body['maintenance'], $validUsers, $validWells, $validAi, $validReports);
         }
 
         $pdo->commit();
